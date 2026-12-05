@@ -60,6 +60,23 @@ func (p *PopUp) Refresh() {
 	p.BaseWidget.Refresh()
 }
 
+// Resize sets a new size for the pop-up. A shown pop-up is laid out again in
+// its overlay, which centres it: the overlay only centres in its own layout,
+// and the canvas size might not have changed, so a dialog resized after Show
+// stayed where its previous size was centred. The overlay layout resizes the
+// pop-up too, so an unchanged size does nothing, or each would call the other.
+func (p *PopUp) Resize(size fyne.Size) {
+	if size == p.Size() {
+		return
+	}
+
+	p.BaseWidget.Resize(size)
+
+	if p.overlay != nil {
+		p.overlay.Refresh()
+	}
+}
+
 // Show this pop-up as overlay if not already shown.
 func (p *PopUp) Show() {
 	if p.overlay == nil {

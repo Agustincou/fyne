@@ -242,6 +242,22 @@ func TestPopUp_Resize(t *testing.T) {
 	assert.Equal(t, float32(50), popSize.Height)
 }
 
+func TestPopUp_ResizeShownModalCentres(t *testing.T) {
+	test.NewTempApp(t)
+
+	w := test.NewTempWindow(t, canvas.NewRectangle(color.Transparent))
+	w.Resize(fyne.NewSize(800, 600))
+
+	pop := NewModalPopUp(NewLabel("Hi"), w.Canvas())
+	pop.Show()
+	defer pop.Hide()
+
+	pop.Resize(fyne.NewSize(400, 300))
+
+	canvasSize := w.Canvas().Size()
+	assert.Equal(t, fyne.NewPos((canvasSize.Width-400)/2, (canvasSize.Height-300)/2), pop.Position())
+}
+
 func TestPopUp_Tapped(t *testing.T) {
 	label := NewLabel("Hi")
 	win := test.NewTempWindow(t, NewLabel(""))
