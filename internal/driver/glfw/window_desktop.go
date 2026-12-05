@@ -882,7 +882,11 @@ func (w *window) create() {
 		w.canvas.SetPainter(gl.NewPainter(w.canvas, w))
 		w.canvas.Painter().Init()
 
-		if build.IsWayland {
+		// Do not block the event loop on vsync where the compositor may not
+		// answer: on Wayland, and on X11 too, where XWayland falls back to a
+		// one second timer for each SwapBuffers of a fullscreen window under
+		// GNOME, so input and drawing advance about once per second.
+		if runtime.GOOS != "windows" && runtime.GOOS != "darwin" {
 			glfw.SwapInterval(0)
 		}
 	})
