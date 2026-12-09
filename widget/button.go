@@ -364,7 +364,9 @@ func (r *buttonRenderer) applyTheme() {
 	if ring := r.focusRing; ring != nil {
 		v := fyne.CurrentApp().Settings().ThemeVariant()
 		ring.StrokeColor = th.Color(theme.ColorNameForeground, v)
-		ring.StrokeWidth = th.Size(theme.SizeNameInputBorder)
+		// Twice the input border: the input border width alone reads as too subtle around a
+		// filled button.
+		ring.StrokeWidth = th.Size(theme.SizeNameInputBorder) * 2
 		ring.CornerRadius = th.Size(theme.SizeNameButtonRadius)
 		ring.Hidden = !r.button.focused || r.button.Disabled()
 		ring.Refresh()
