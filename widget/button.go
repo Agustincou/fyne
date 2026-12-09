@@ -126,15 +126,19 @@ func (b *Button) CreateRenderer() fyne.WidgetRenderer {
 	tapBG := canvas.NewRectangle(color.Transparent)
 	b.tapAnim = newButtonTapAnimation(tapBG, b, th)
 	b.tapAnim.Curve = fyne.AnimationEaseOut
+	focusRing := canvas.NewRectangle(color.Transparent)
+	focusRing.Hide()
 	objects := []fyne.CanvasObject{
 		background,
 		tapBG,
 		text,
+		focusRing,
 	}
 	r := &buttonRenderer{
 		BaseRenderer: widget.NewBaseRenderer(objects),
 		background:   background,
 		tapBG:        tapBG,
+		focusRing:    focusRing,
 		button:       b,
 		label:        text,
 		layout:       layout.NewHBoxLayout(),
@@ -246,6 +250,7 @@ type buttonRenderer struct {
 	label      *RichText
 	background *canvas.Rectangle
 	tapBG      *canvas.Rectangle
+	focusRing  *canvas.Rectangle
 	button     *Button
 	layout     fyne.Layout
 }
@@ -253,6 +258,7 @@ type buttonRenderer struct {
 // Layout the components of the button widget
 func (r *buttonRenderer) Layout(size fyne.Size) {
 	r.background.Resize(size)
+	r.focusRing.Resize(size)
 	if !r.button.isAnimating {
 		// if we are animating let the animation control the tapBG size
 		r.tapBG.Resize(size)
@@ -352,6 +358,18 @@ func (r *buttonRenderer) applyTheme() {
 		bg.Refresh()
 	}
 
+	// The focus tint blends the focus colour over the background, so on a button whose
+	// background is close to that colour (such as the primary colour) focus is not visible.
+	// An outline in the foreground colour marks it whatever the button's colour.
+	if ring := r.focusRing; ring != nil {
+		v := fyne.CurrentApp().Settings().ThemeVariant()
+		ring.StrokeColor = th.Color(theme.ColorNameForeground, v)
+		ring.StrokeWidth = th.Size(theme.SizeNameInputBorder)
+		ring.CornerRadius = th.Size(theme.SizeNameButtonRadius)
+		ring.Hidden = !r.button.focused || r.button.Disabled()
+		ring.Refresh()
+	}
+
 	r.label.Segments[0].(*TextSegment).Style.ColorName = fgColorName
 	r.label.Refresh()
 	if r.icon != nil && r.icon.Resource != nil {
@@ -417,7 +435,7 @@ func (r *buttonRenderer) updateIconAndText() {
 		if r.icon == nil {
 			r.icon = canvas.NewImageFromResource(icon)
 			r.icon.FillMode = canvas.ImageFillContain
-			r.SetObjects([]fyne.CanvasObject{r.background, r.tapBG, r.label, r.icon})
+			r.SetObjects([]fyne.CanvasObject{r.background, r.tapBG, r.label, r.icon, r.focusRing})
 		}
 		// TODO support disabling bitmap resource not just SVG
 		if r.button.Disabled() && svg.IsResourceSVG(icon) {

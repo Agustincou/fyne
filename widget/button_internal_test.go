@@ -239,3 +239,25 @@ func TestButtonRenderer_CornerRadius(t *testing.T) {
 
 	assert.Equal(t, button.Theme().Size(theme.SizeNameButtonRadius), render.background.CornerRadius)
 }
+
+func TestButton_FocusRing(t *testing.T) {
+	test.NewTempApp(t)
+
+	button := NewButton("Test", nil)
+	button.Importance = HighImportance
+	w := test.NewTempWindow(t, button)
+	render := test.TempWidgetRenderer(t, button).(*buttonRenderer)
+
+	assert.False(t, render.focusRing.Visible())
+
+	w.Canvas().Focus(button)
+	assert.True(t, render.focusRing.Visible())
+	assert.Equal(t, theme.Color(theme.ColorNameForeground), render.focusRing.StrokeColor)
+
+	button.Disable()
+	assert.False(t, render.focusRing.Visible())
+
+	button.Enable()
+	w.Canvas().Unfocus()
+	assert.False(t, render.focusRing.Visible())
+}
