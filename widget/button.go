@@ -396,9 +396,10 @@ func (r *buttonRenderer) buttonColorNames() (foreground, background, backgroundB
 		if b.Importance != LowImportance {
 			background = theme.ColorNameDisabledButton
 		}
-	} else if b.focused {
-		backgroundBlend = theme.ColorNameFocus
-	} else if b.hovered {
+	} else if b.focused || b.hovered {
+		// Focus is marked by the outline (see applyTheme). Blending the focus colour as well
+		// shifted the button's hue (a red button turned orange under an orange focus colour),
+		// so a focused button gets the same neutral tint as a hovered one.
 		backgroundBlend = theme.ColorNameHover
 	}
 	if background == "" {
