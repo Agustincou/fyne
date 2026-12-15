@@ -175,6 +175,11 @@ func (d *gLDriver) runGL() {
 				fullScreen := w.fullScreen
 
 				if expand && !fullScreen {
+					// Any change of minimum size asks to expand. Only resize if the window
+					// is really too small, which fitContent reports: requesting the
+					// current size while the user drags a border makes X11 window
+					// managers grow the window.
+					w.shouldExpand = false
 					w.fitContent()
 					shouldExpand := w.shouldExpand
 					w.shouldExpand = false
