@@ -792,6 +792,12 @@ func (w *window) RescaleContext() {
 	}
 	w.fitContent()
 
+	// Text textures are cached without the scale in their key, so they must be dropped on every
+	// path, the full screen and maximized one included, or text keeps its old-scale raster.
+	w.RunWithContext(func() {
+		cache.DeleteTextTexturesFor(w.canvas)
+	})
+
 	// A maximized window keeps its size like a full screen one: the window manager ignores a new
 	// size, so no resize event would follow and the canvas would stay laid out for the old scale.
 	if w.fullScreen || w.viewport.GetAttrib(glfw.Maximized) == glfw.True {
@@ -807,11 +813,6 @@ func (w *window) RescaleContext() {
 	size := internal.MaxSizes(w.canvas.size, w.canvas.MinSize())
 	newWidth, newHeight := w.screenSize(size)
 	w.viewport.SetSize(newWidth, newHeight)
-
-	// Ensure textures re-rasterize at the new scale
-	w.RunWithContext(func() {
-		cache.DeleteTextTexturesFor(w.canvas)
-	})
 	w.canvas.content.Refresh()
 }
 
