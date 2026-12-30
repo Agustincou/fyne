@@ -607,7 +607,9 @@ func (w *window) processMouseClicked(button desktop.MouseButton, action action, 
 
 func (w *window) ensurePositionProcessed() {
 	if !w.mousePosUpdateProcessed {
-		w.processMouseMoved(w.newMousePosX, w.newMousePosY)
+		if !w.followPointer() {
+			w.processMouseMoved(w.newMousePosX, w.newMousePosY)
+		}
 		w.mousePosUpdateProcessed = true
 	}
 }

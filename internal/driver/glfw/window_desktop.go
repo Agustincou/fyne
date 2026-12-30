@@ -89,6 +89,11 @@ type window struct {
 	master                          bool
 	fullScreen, fullScreenSecondary bool
 	centered, visible, onTop        bool
+	noFocus                         bool
+
+	aspectWidth, aspectHeight int
+	pressedX, pressedY        int      // where the pointer was on the screen when a button went down
+	gesture                   *gesture // moving or resizing with the pointer
 
 	mousePosUpdateProcessed    bool
 	newMousePosX, newMousePosY float64
@@ -158,6 +163,7 @@ func (w *window) RequestFullScreenSecondary() {
 func (w *window) RequestPosition(x, y int) {
 	w.xpos = x
 	w.ypos = y
+	w.centered = false // a splash window asks to be centered, and that happens later
 
 	if w.view() != nil {
 		w.view().SetPos(x, y)
@@ -171,7 +177,11 @@ func (w *window) CenterOnScreen() {
 
 	w.centered = true
 
-	w.runOnMainWhenCreated(w.doCenterOnScreen)
+	w.runOnMainWhenCreated(func() {
+		if w.centered { // a position may have been requested since
+			w.doCenterOnScreen()
+		}
+	})
 }
 
 func (w *window) SetOnDropped(dropped func(pos fyne.Position, items []fyne.URI)) {
@@ -475,9 +485,28 @@ func (w *window) mouseMoved(_ *glfw.Window, xpos, ypos float64) {
 	w.mousePosUpdateProcessed = false
 }
 
+// mouseCrossed tells what was under the pointer that it is gone: outside of the window there are no more moves to notice it.
+func (w *window) mouseCrossed(_ *glfw.Window, entered bool) {
+	if entered || w.mouseButton != 0 { // while dragging, the release takes care of it
+		return
+	}
+
+	w.ensurePositionProcessed()
+	w.mouseOut()
+}
+
 func (w *window) mouseClicked(_ *glfw.Window, btn glfw.MouseButton, action glfw.Action, mods glfw.ModifierKey) {
 	button, modifiers := convertMouseButton(btn, mods)
 	mouseAction := convertAction(action)
+
+	switch mouseAction {
+	case press:
+		w.rememberPress()
+	case release:
+		w.ensurePositionProcessed() // a quick drag may start a gesture just now
+		w.followPointer()           // up to where it was released
+		w.gesture = nil
+	}
 
 	w.processMouseClicked(button, mouseAction, modifiers)
 }
@@ -834,6 +863,11 @@ func (w *window) create() {
 	} else {
 		glfw.WindowHint(glfw.Floating, glfw.False)
 	}
+	if w.noFocus {
+		glfw.WindowHint(glfw.FocusOnShow, glfw.False)
+	} else {
+		glfw.WindowHint(glfw.FocusOnShow, glfw.True)
+	}
 	glfw.WindowHint(glfw.AutoIconify, glfw.False)
 	initWindowHints()
 	if build.IsWayland {
@@ -878,6 +912,13 @@ func (w *window) create() {
 		win.SetPos(w.xpos, w.ypos)
 	}
 
+	if w.aspectWidth > 0 {
+		win.SetAspectRatio(w.aspectWidth, w.aspectHeight)
+	}
+	if w.noFocus {
+		w.refuseFocus()
+	}
+
 	// run the GL init on the draw thread
 	w.RunWithContext(func() {
 		w.canvas.SetPainter(gl.NewPainter(w.canvas, w))
@@ -901,6 +942,7 @@ func (w *window) create() {
 	win.SetRefreshCallback(w.refresh)
 	win.SetContentScaleCallback(w.scaled)
 	win.SetCursorPosCallback(w.mouseMoved)
+	win.SetCursorEnterCallback(w.mouseCrossed)
 	win.SetMouseButtonCallback(w.mouseClicked)
 	win.SetScrollCallback(w.mouseScrolled)
 	win.SetKeyCallback(w.keyPressed)

@@ -115,6 +115,11 @@ func (w *window) doCenterOnScreen() {
 	// FIXME: no meaning for defining center on screen in WebGL
 }
 
+// followPointer is for windows moved by the pointer, which a web page does not have.
+func (w *window) followPointer() bool {
+	return false
+}
+
 func (w *window) RequestFocus() {
 	// FIXME: no meaning for defining focus in WebGL
 }
