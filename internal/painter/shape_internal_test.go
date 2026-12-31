@@ -3,8 +3,10 @@ package painter
 import (
 	"image"
 	"image/color"
+	"runtime"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/go-text/typesetting/shaping"
 	"github.com/stretchr/testify/assert"
@@ -28,6 +30,29 @@ func TestWalkString_MeasureAndDrawShareShaping(t *testing.T) {
 	DrawString(image.NewRGBA(image.Rect(0, 0, 200, 40)), "Shaped once", color.White, face.Fonts, 14, 2, fyne.TextStyle{})
 	assert.Len(t, shapeCache, 1, "drawing reuses the measured shaping")
 	assert.Same(t, shaped, shapeCache[key])
+}
+
+// TestClearFontCache_ReleasesShapedFonts checks that a font that shaped text is
+// freed once the caches are cleared: every settings change loads the fonts again,
+// and the old ones, with their parsed tables, took tens of MB each.
+func TestClearFontCache_ReleasesShapedFonts(t *testing.T) {
+	ClearFontCache()
+	freed := make(chan struct{})
+
+	func() {
+		face := CachedFontFace(fyne.TextStyle{}, nil, nil)
+		MeasureString(face.Fonts, "Released", 14, fyne.TextStyle{})
+		runtime.SetFinalizer(face.Fonts.(*dynamicFontMap).faces[0].Font, func(any) { close(freed) })
+	}()
+
+	ClearFontCache()
+	runtime.GC()
+
+	select {
+	case <-freed:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the shaper still holds the font")
+	}
 }
 
 // TestWalkString_CachedMatchesFresh compares measuring and drawing from the

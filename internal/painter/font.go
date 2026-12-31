@@ -194,6 +194,8 @@ func ClearFontCache() {
 
 	runBufferMut.Lock()
 	clear(shapeCache)
+	// The shaper keeps the last 32 fonts it used, which would outlive the caches above.
+	shaper = &shaping.HarfbuzzShaper{}
 	runBufferMut.Unlock()
 }
 
